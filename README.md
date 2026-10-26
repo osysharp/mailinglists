@@ -95,3 +95,100 @@ stranger. `ListDelivery` (one row per campaign and reader, unique) is what makes
 The kit grants no reader of its own beyond the signed links: staff and signed-in readers come in through the app's two
 answers (`RunsMailingLists`, `OwnsListAddress`). Every table is `[Authority(Extensible)]`, so an app may add finer
 `partial entity` grants of its own on top.
+
+## Examples
+
+Taken from this package's own tests, which compile and run on every release.
+
+```osy
+using Osysharp.MailingLists;
+
+[Test(People)]
+void the_desk_reads_the_same_however_many_readers_a_list_has() {
+  MoreReaders("two", 2);
+  AskTheDesk();   // the first asking sets up what every later one reuses — not what this compares
+  var two = AskTheDesk();
+  MoreReaders("six", 4);
+  var six = AskTheDesk();
+  Log.Information("Readers: " + two.Readers + " / " + six.Readers + " statements; counts: " + two.CountsRows + " / "
+                  + six.CountsRows + " rows; export: " + two.Export + " / " + six.Export + " statements, two readers / six");
+  Assert.Equal(2, two.Rows.Count);
+  Assert.Equal(6, six.Rows.Count);
+  Assert.True(six.Rows.All(r => r.Lists != ""));                              // each still names its list
+  Assert.Equal(6, six.Lists.Single(l => l.Key == "letter").Readers);
+  Assert.Contains("six4@example.test", six.Csv);
+  runas (Desk) { Assert.Equal(3, ListReaders("letter", 3).Count); }      // the desk reads a page, newest first
+  Assert.Equal(two.Readers, six.Readers);
+  Assert.Equal(two.CountsRows, six.CountsRows);
+  Assert.Equal(two.Export, six.Export);
+}
+```
+
+From [`tests/cost.test.osy`](tests/cost.test.osy).
+
+```osy
+using Osysharp.MailingLists;
+using Osysharp.Workflow;
+using Osysharp.Csv;
+
+[Test(People)]
+void a_signup_waits_for_its_owner_to_confirm_it_from_the_mailbox() {
+  Assert.Equal("", SignUpToList("  Maja@Example.TEST ", "letter", "footer", Words, "Maja"));   // a visitor, signed out
+  Assert.Equal(SubscriberState.Pending, StateOf("maja@example.test"));
+  runas (Desk) { Assert.Equal(0, ReadersOf("letter").Count); }                  // nothing goes to it yet
+
+  var mails = MailsTo("maja@example.test");
+  Assert.Equal(1, mails.Count);
+  Assert.Equal("Confirm your subscription to the monthly letter", mails[0].Subject);
+  Assert.Null(mails[0].ListUnsubscribe);                                        // a confirmation is not list mail
+
+  Assert.Equal("", ConfirmSubscription(ListConfirmation.From(LinkToken(mails[0].Text, "/newsletter/confirm/"))));
+  runas (Desk) {
+    var confirmed = ListSubscriber.Single(s => s.Email == "maja@example.test");
+    Assert.Equal(SubscriberState.Confirmed, confirmed.State);
+    Assert.NotNull(confirmed.ConfirmedAt);
+    Assert.Equal(1, ReadersOf("letter").Count);
+    // The consent, word for word, where it was given — and the confirmation that proves the mailbox is theirs.
+    var given = ListConsent.Single(c => c.Subscriber == confirmed && c.Kind == ConsentKind.Given);
+    Assert.Equal(Words, given.Words);
+    Assert.Equal("footer", given.Source);
+    Assert.Equal("letter", given.List!.Key);
+    Assert.Equal(1, ListConsent.Count(c => c.Subscriber == confirmed && c.Kind == ConsentKind.Confirmed));
+  }
+}
+```
+
+From [`tests/lists.test.osy`](tests/lists.test.osy).
+
+```osy
+using Osysharp.MailingLists;
+using Osysharp.Workflow;
+using Osysharp.Csv;
+
+[Test(People)]
+void signing_up_again_answers_the_same_and_does_not_flood_the_mailbox() {
+  Confirmed("maja@example.test");
+  // Already on the list — a stranger typing her address is told exactly what they would be told for a new one.
+  Assert.Equal("", SignUpToList("maja@example.test", "letter", "footer", Words));
+  Assert.Equal(1, MailsTo("maja@example.test").Count);                          // no second mail to a confirmed reader
+
+  Assert.Equal("", SignUpToList("ines@example.test", "letter", "footer", Words));
+  Assert.Equal("", SignUpToList("ines@example.test", "letter", "footer", Words));
+  Assert.Equal("", SignUpToList("ines@example.test", "offers", "footer", "Yes — offers too."));
+  Assert.Equal(1, MailsTo("ines@example.test").Count);                          // one confirmation an hour, at most
+  Assert.Contains("That does not look like an email address", SignUpToList("not an address", "letter", "footer", Words));
+}
+```
+
+From [`tests/lists.test.osy`](tests/lists.test.osy).
+
+## Learn more
+
+- [The Osysharp.MailingLists reference](https://osysharp.com/reference/ui/mailing-lists-kit/)
+- [Osysharp.MailingLists in the package catalogue](https://osysharp.com/packages/#osysharp-mailinglists)
+- [The Osy# reference](https://osysharp.com/reference/) — the language, the runtime and every kit
+- [`llms-full.txt`](https://osysharp.com/llms-full.txt) — the whole reference and specification as one Markdown file, for a coding agent
+
+## Licence
+
+MIT — see [`LICENSE`](LICENSE).
