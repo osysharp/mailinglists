@@ -1,0 +1,8 @@
+namespace Osysharp.MailingLists;
+
+// ⚠ Appended, never inserted.
+public enum StopReason {
+  [Label("Bounced")] Bounced,
+  [Label("Marked as spam")] Complained,
+  [Label("Stopped by staff")] Manual,
+}

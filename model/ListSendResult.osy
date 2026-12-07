@@ -1,0 +1,11 @@
+namespace Osysharp.MailingLists;
+
+/// What a send did.
+public class ListSendResult {
+  /// Handed to the outbox now.
+  public int Sent = 0;
+  /// Had it already, from an earlier run of this send.
+  public int AlreadySent = 0;
+  /// On the list but not mailed — not confirmed yet, or stopped.
+  public int Skipped = 0;
+}

@@ -30,5 +30,5 @@ public class LetterToList : ListCampaign {
 
 /// Staff send a letter to a list.
 public ListSendResult SendLetter(Letter letter, string listKey) {
-  return SendToList(new LetterToList { Letter = letter }, listKey);
+  return ListCampaign.SendToList(new LetterToList { Letter = letter }, listKey);
 }

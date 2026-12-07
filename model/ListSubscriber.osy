@@ -1,0 +1,388 @@
+namespace Osysharp.MailingLists;
+
+using Osysharp.Csv;
+using Osysharp.Workflow;
+
+/// One address on the app's lists — one row per address, whichever lists it is on.
+[Authority(Extensible)]
+public entity ListSubscriber {
+  /// Trimmed and lower-case, so `Ada@x.se` and `ada@x.se ` are one reader.
+  [Required, Unique, MaxLength(255)] string Email;
+  [MaxLength(120)] string? Name;
+  /// The language they were reading when they signed up ("sv") — what the list's mail to them is written in.
+  [MaxLength(20)] string? Language;
+  SubscriberState State;                                  // no default — SubscriberLifecycle owns it
+  DateTime SignedUpAt;
+  DateTime? ConfirmedAt;
+  /// When the last confirmation mail went — a second sign-up within the hour does not send another.
+  DateTime? ConfirmMailedAt;
+  StopReason? StoppedBecause;
+  DateTime? StoppedAt;
+  [MaxLength(300)] string? StopDetail;
+  [ForeignKey(Subscriber)] ListMembership[] Memberships;
+  [ForeignKey(Subscriber)] ListConsent[] Consents;
+  security {
+    deny create, update, delete when IsAnonymous;
+    // A reader's own link reads their own row — and a confirmation link the row it confirms. Nothing else.
+    allow read by ListReaderLink;
+    allow read by ListConfirmation;
+    allow read when RunsMailingLists;
+    allow read when IsAuthenticated where OwnsListAddress(Email);
+  }
+
+  /// Every declared list and where `email` stands with it — as far as the caller can see. A caller who cannot see the
+  /// address sees it on no list.
+  public static List<ListChoice> ChoicesFor(string email) {
+    return ChoicesOf(ListSubscriber.FirstOrDefault(x => x.Email == NormalAddress(email)), false);
+  }
+
+  /// Where `reader` stands with every declared list — or, with `offeredOnly`, with the lists offered to anyone and any
+  /// they are on (the preferences page leaves out a list you only join from code, unless you are on it).
+  private static List<ListChoice> ChoicesOf(ListSubscriber? reader, bool offeredOnly) {
+    List<ListChoice> rows = [];
+    foreach (var l in ListInfo.AllDeclared()) {
+      var on = reader != null && reader.State != SubscriberState.Erased
+        && reader.Memberships.Any(m => m.List.Key == l.Key && m.Active);
+      if (offeredOnly && !l.Offered && !on) { continue; }
+      rows.Add(new ListChoice {
+        Key = l.Key, Name = l.Name, Description = l.Description, On = on,
+        Waiting = on && reader!.State == SubscriberState.Pending,
+        Stopped = on && reader!.State == SubscriberState.Suppressed,
+      });
+    }
+    return rows;
+  }
+
+  /// `email` joins (`on`) or leaves `listKey`. `source` says where ("account", "checkout"), `words` what they agreed to.
+  /// An address the caller cannot see yet, or one that is not confirmed, is SIGNED UP — and asked to confirm — exactly
+  /// as a form would: an account is not proof the mailbox is theirs. Answers "" or the sentence to show.
+  public static string ChooseList(string email, string listKey, bool on, string source, string words) {
+    if (ListInfo.OfKey(listKey) == null) { return $"There is no list '{listKey}'."; }
+    var reader = ListSubscriber.FirstOrDefault(x => x.Email == NormalAddress(email));
+    if (on) {
+      if (reader == null || reader.State != SubscriberState.Confirmed) { return MailingList.SignUp(email, listKey, source, words); }
+      SubscriberLifecycle.CorrelateJoin(reader.Id, listKey, source, words);
+      return "";
+    }
+    if (reader != null) { SubscriberLifecycle.CorrelateLeave(reader.Id, listKey, source); }
+    return "";
+  }
+
+  /// `path` with `{link}` (and `{list}`, when it has one) filled, after the app's address.
+  public static string LinkUrl(string path, string link, string listKey = "") {
+    return App.BaseUrl.TrimEnd('/') + path.Replace("{link}", link).Replace("{list}", listKey);
+  }
+
+  /// The preferences page for `reader` — what a mail's "Manage your mail" links to.
+  public string PreferencesLink() {
+    return LinkUrl(App.Setting<MailingListSetup>().PreferencesPath, $"{ListReaderLink.For(this)}");
+  }
+
+  /// Where a mail client POSTs the one-click unsubscribe (RFC 8058) for a mail from `listKey` to `reader` — the address in
+  /// the mail's `List-Unsubscribe` header.
+  public string OneClickLink(string listKey) {
+    return LinkUrl(App.Setting<MailingListSetup>().OneClickPath, $"{ListReaderLink.For(this)}", listKey);
+  }
+
+  /// The confirm link: confirms the address it was sent to. Answers "" when it did, or the sentence to show. A link that
+  /// is not one — forged, expired, another kind — never gets here: the platform refuses it first.
+  [AllowAnonymous]
+  public static string ConfirmByLink(ListConfirmation link) {
+    var outcome = SubscriberLifecycle.CorrelateConfirm(link.Row.Id);
+    if (outcome == CorrelationOutcome.Deposited) { return ""; }
+    return "That address can no longer be confirmed.";
+  }
+
+  /// Where the reader a link names stands with every list — the ones offered to anyone, and any they are on.
+  [AllowAnonymous]
+  public static List<ListChoice> ChoicesByLink(ListReaderLink link) {
+    return ChoicesOf(link.Row, true);
+  }
+
+  /// The address a reader link names — for the preferences page's heading.
+  [AllowAnonymous]
+  public static string AddressByLink(ListReaderLink link) {
+    return link.Row.State == SubscriberState.Erased ? "" : link.Row.Email;
+  }
+
+  /// A reader link: leave `listKey` — "" for every list. Answers "" when done.
+  [AllowAnonymous]
+  public static string LeaveByLink(ListReaderLink link, string listKey) {
+    var outcome = SubscriberLifecycle.CorrelateLeave(link.Row.Id, listKey, "preferences page");
+    return outcome == CorrelationOutcome.Deposited || outcome == CorrelationOutcome.NotRunning ? "" : "That link no longer works.";
+  }
+
+  /// A reader link: join `listKey` from the preferences page, with the words beside the switch. Answers "" when done.
+  [AllowAnonymous]
+  public static string JoinByLink(ListReaderLink link, string listKey, string words) {
+    if (ListInfo.OfKey(listKey) == null) { return $"There is no list '{listKey}'."; }
+    var outcome = SubscriberLifecycle.CorrelateJoin(link.Row.Id, listKey, "preferences page", words);
+    return outcome == CorrelationOutcome.Deposited ? "" : "That link no longer works.";
+  }
+
+  /// The one-click unsubscribe (RFC 8058): a mail client POSTs `List-Unsubscribe=One-Click` to the address in the mail's
+  /// `List-Unsubscribe` header, and the reader leaves the list the mail was sent to. The app routes that POST here — see
+  /// the README. Answers "ok"; a link that does not verify is refused by the platform before this runs.
+  [AllowAnonymous]
+  public static string OneClickUnsubscribe(ListReaderLink link, string list) {
+    SubscriberLifecycle.CorrelateLeave(link.Row.Id, list, "one-click unsubscribe");
+    return "ok";
+  }
+
+  /// Mails `reader` the link that confirms their address.
+  internal void SendConfirmation(MailingList list) {
+    var setup = App.Setting<MailingListSetup>();
+    var link = LinkUrl(setup.ConfirmPath, $"{ListConfirmation.For(this)}");
+    setup.Mailer.Send(new ListMailOut {
+      To = this.Email, Mail = setup.Mails.Confirmation(this, list, link),
+      Key = $"confirm-{this.Id}-{DateTime.UtcNow.Ticks}",
+    });
+    this.ConfirmMailedAt = DateTime.UtcNow;
+  }
+
+  /// An address as a list keeps it — trimmed and lower-case.
+  public static string NormalAddress(string email) {
+    return email.Trim().ToLower();
+  }
+
+  internal void Confirm() {
+    this.ConfirmedAt = DateTime.UtcNow;
+    new ListConsent { Subscriber = this, Kind = ConsentKind.Confirmed, At = DateTime.UtcNow, Source = "confirmation link",
+                      Words = $"Confirmed {this.Email} from the mail sent to it." };
+  }
+
+  internal void MarkStopped(StopReason why, string detail) {
+    this.StoppedBecause = why;
+    this.StoppedAt = DateTime.UtcNow;
+    this.StopDetail = detail.Length > 300 ? detail.Substring(0, 300) : detail;
+  }
+
+  internal void LeaveLists(string listKey, string source) {
+    foreach (var m in this.Memberships.Where(x => x.Active && (listKey == "" || x.List.Key == listKey)).ToList()) {
+      m.Active = false;
+      m.LeftAt = DateTime.UtcNow;
+      new ListConsent { Subscriber = this, List = m.List, Kind = ConsentKind.Withdrawn, At = DateTime.UtcNow, Source = source };
+    }
+    if (listKey == "" && this.Memberships.Count() == 0) {
+      new ListConsent { Subscriber = this, Kind = ConsentKind.Withdrawn, At = DateTime.UtcNow, Source = source };
+    }
+  }
+
+  internal void JoinList(string listKey, string source, string words) {
+    var list = MailingList.ByKey(listKey);
+    var member = this.Memberships.FirstOrDefault(m => m.List == list);
+    if (member == null) { new ListMembership { Subscriber = this, List = list, JoinedAt = DateTime.UtcNow }; }
+    else if (!member.Active) { member.Active = true; member.JoinedAt = DateTime.UtcNow; member.LeftAt = null; }
+    else { return; }
+    new ListConsent { Subscriber = this, List = list, Kind = ConsentKind.Given, At = DateTime.UtcNow, Source = source,
+                      Words = words == "" ? null : words };
+  }
+
+  [SuppressWarning("cost-unbounded-read")]   // one reader's deliveries — an erasure must reach every one
+  internal void Forget() {
+    // Every link ever mailed to them stops working — their preferences page, a confirmation still in the inbox.
+    ListReaderLink.RevokeAll(this);
+    ListConfirmation.RevokeAll(this);
+    foreach (var c in this.Consents.ToList()) { c.Delete(); }
+    foreach (var m in this.Memberships.ToList()) { m.Delete(); }
+    foreach (var d in ListDelivery.Where(x => x.Subscriber == this).ToList()) { d.Delete(); }
+    this.Email = $"erased-{this.Id}@erased.invalid";
+    this.Name = null;
+    this.StopDetail = null;
+  }
+
+  /// The readers `listKey` goes to now: on it, confirmed, not stopped.
+  [SuppressWarning("cost-unbounded-read")]   // the readers a send to the list reaches — all of them, by definition
+  public static List<ListSubscriber> OnList(string listKey) {
+    return ListMembership.Where(m => m.List.Key == listKey && m.Active && m.Subscriber.State == SubscriberState.Confirmed)
+      .Select(m => m.Subscriber).OrderBy(s => s.Email).ToList();
+  }
+
+  internal static string StateLabel(SubscriberState s) {
+    if (s == SubscriberState.Pending) { return "Waiting to confirm"; }
+    if (s == SubscriberState.Confirmed) { return "Confirmed"; }
+    if (s == SubscriberState.Suppressed) { return "Stopped"; }
+    return "Erased";
+  }
+
+  internal static string StopLabel(StopReason r) {
+    if (r == StopReason.Bounced) { return "Bounced"; }
+    if (r == StopReason.Complained) { return "Marked as spam"; }
+    return "Stopped by staff";
+  }
+
+  /// The readers of `listKey` ("" for every list) as CSV — address, name, state, lists, when they joined and confirmed,
+  /// and the words of the consent they gave: what a move to another mail service, or an authority, asks for. Written by
+  /// `Osysharp.Csv`, so it opens in any spreadsheet as it is and no cell runs as a formula.
+  [SuppressWarning("cost-unbounded-read")]   // an export of the list — every reader on it, with the consent each gave
+  public static string ExportCsv(string listKey) {
+    List<List<string>> rows = [];
+    var readers = listKey == ""
+      ? ListSubscriber.Where(s => s.State != SubscriberState.Erased).OrderBy(s => s.Email).ToList()
+      : ListMembership.Where(m => m.List.Key == listKey && m.Active).Select(m => m.Subscriber).OrderBy(s => s.Email).ToList();
+    // Every reader's lists and consents in one read each — not two reads per reader.
+    var lists = ReaderRow.ActiveListsOf(readers);
+    var ids = readers.Select(s => s.Id).ToList();
+    var given = ids.Count == 0 ? [] : ListConsent.Where(c => ids.Contains(c.Subscriber.Id) && c.Kind == ConsentKind.Given)
+      .Include(c => c.List).OrderByDescending(c => c.At).ToList();
+    foreach (var s in readers) {
+      var consent = given.FirstOrDefault(c => c.Subscriber.Id == s.Id && (listKey == "" || (c.List != null && c.List.Key == listKey)));
+      rows.Add([
+        s.Email, s.Name ?? "", StateLabel(s.State),
+        string.Join("; ", lists.Where(m => m.Subscriber.Id == s.Id).Select(m => m.List.Key).ToList()),
+        s.SignedUpAt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        s.ConfirmedAt == null ? "" : s.ConfirmedAt!.Value.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+        consent == null ? "" : consent.Source, consent == null ? "" : consent.Words ?? "",
+      ]);
+    }
+    return CsvTable.Write(["email", "name", "state", "lists", "signed_up", "confirmed", "consent_source", "consent_words"], rows);
+  }
+
+  /// `ExportCsv(listKey)` as a file, and a short-lived signed link to download it — for the desk.
+  public static string ExportLink(string listKey) {
+    var path = $"mailinglists/readers-{(listKey == "" ? "all" : listKey)}-{DateTime.UtcNow.ToString("yyyyMMddHHmmss")}.csv";
+    File.WriteAllBytes(path, Text.ToBytes(ExportCsv(listKey)));
+    return File.SignedUrl(path);
+  }
+
+  /// Everything the lists hold about `email` — its row, lists and every consent — as text, for a person asking what is
+  /// kept about them. "" when the caller can see no such reader.
+  public static string RecordOf(string email) {
+    var address = NormalAddress(email);
+    var s = ListSubscriber.Include(x => x.Memberships).Include(x => x.Consents).FirstOrDefault(x => x.Email == address);
+    if (s == null) { return ""; }
+    var lines = new List<string>();
+    lines.Add($"Address: {s.Email}");
+    if (s.Name != null) { lines.Add($"Name: {s.Name}"); }
+    lines.Add($"State: {StateLabel(s.State)}");
+    lines.Add($"Signed up: {s.SignedUpAt:yyyy-MM-dd HH:mm} UTC");
+    if (s.ConfirmedAt != null) { lines.Add($"Confirmed: {s.ConfirmedAt:yyyy-MM-dd HH:mm} UTC"); }
+    foreach (var m in s.Memberships.OrderBy(x => x.JoinedAt).ToList()) {
+      lines.Add($"List: {m.List.Name} — {(m.Active ? "on it" : "left")} (joined {m.JoinedAt:yyyy-MM-dd})");
+    }
+    foreach (var c in s.Consents.OrderBy(x => x.At).ToList()) {
+      var about = c.List == null ? "every list" : c.List.Name;
+      lines.Add($"{c.At:yyyy-MM-dd HH:mm} UTC — {ConsentLabel(c.Kind)}, {about}, from {c.Source}{(c.Words == null ? "" : ": \"" + c.Words + "\"")}");
+    }
+    return string.Join("\n", lines);
+  }
+
+  internal static string ConsentLabel(ConsentKind k) {
+    if (k == ConsentKind.Given) { return "asked to join"; }
+    if (k == ConsentKind.Confirmed) { return "confirmed the address"; }
+    return "left";
+  }
+
+  /// Staff stop mail to a reader, saying why.
+  public void StopMailing(string why) {
+    if (why.Trim() == "") { throw new Exception("Say why — it is kept with the reader."); }
+    SubscriberLifecycle.CorrelateStop(this.Id, why.Trim());
+  }
+
+  /// A reader leaves `listKey` ("" for every list) — staff, or the reader from their account. `source` says which.
+  internal void TakeOffList(string listKey, string source) {
+    SubscriberLifecycle.CorrelateLeave(this.Id, listKey, source);
+  }
+
+  /// Forgets the reader at `email` — address, name, lists, consents and what was sent to them. The caller must be able to
+  /// see them (staff, or the reader from their account). Answers whether there was one.
+  public static bool EraseAddress(string email) {
+    var s = ListSubscriber.FirstOrDefault(x => x.Email == NormalAddress(email));
+    if (s == null || s.State == SubscriberState.Erased) { return false; }
+    SubscriberLifecycle.CorrelateErase(s.Id);
+    return true;
+  }
+
+  // ── the mail provider ────────────────────────────────────────────────────────────────────────────────────────
+
+  /// The mail provider says `email` bounced (`complained` false) or its owner marked a mail as spam (true): nothing is
+  /// sent to it again until its owner confirms it afresh. Call it from the app's webhook endpoint AFTER checking the
+  /// provider's signature (`ResendWebhook.Verify` for Resend) — the check is the only thing standing between a stranger and
+  /// everybody's subscription. Answers whether the address is on a list.
+  public static bool StopAddress(string email, bool complained, string detail) {
+    var address = NormalAddress(email);
+    var outcome = complained ? SubscriberLifecycle.CorrelateComplained(address, detail)
+                             : SubscriberLifecycle.CorrelateBounced(address, detail);
+    return outcome == CorrelationOutcome.Deposited;
+  }
+}
+
+/// A reader's life on the lists. Every change a person asks for from outside the app — a confirm link, an unsubscribe
+/// link, the mail provider's word that an address bounced — arrives here by the reader's id or address, so whoever
+/// asks never needs to read the row.
+public workflow SubscriberLifecycle {
+  Tracks    = ListSubscriber.State;
+  Autostart = true;
+  Initial   = Pending;
+
+  /// The owner of the mailbox confirmed it — from the mailed link.
+  [CorrelateOn(this.Item.Id == subscriberId)]
+  event Confirm(Guid subscriberId);
+
+  /// Leave one list (`listKey`), or every list (""). `source`: where — "unsubscribe link", "account", "staff".
+  [CorrelateOn(this.Item.Id == subscriberId)]
+  event Leave(Guid subscriberId, string listKey, string source);
+
+  /// Join another list — from the preferences page or an account — with the words shown beside the button.
+  [CorrelateOn(this.Item.Id == subscriberId)]
+  event Join(Guid subscriberId, string listKey, string source, string words);
+
+  /// The mail provider: this address cannot take mail, or its owner marked a mail as spam.
+  [CorrelateOn(this.Item.Email == email)]
+  event Bounced(string email, string detail);
+  [CorrelateOn(this.Item.Email == email)]
+  event Complained(string email, string detail);
+
+  /// Staff stop mail to a reader, saying why.
+  [CorrelateOn(this.Item.Id == subscriberId)]
+  event Stop(Guid subscriberId, string detail);
+
+  /// Forget the reader: their address, name, lists and consents.
+  [CorrelateOn(this.Item.Id == subscriberId)]
+  event Erase(Guid subscriberId);
+
+  on Leave(Guid subscriberId, string listKey, string source) { this.Item.LeaveLists(listKey, source); }
+  on Join(Guid subscriberId, string listKey, string source, string words) { this.Item.JoinList(listKey, source, words); }
+  on Erase(Guid subscriberId) { this.Item.Forget(); goto Erased; }
+
+  state Pending {
+    subscribe Confirm() as FirstConfirm;
+    subscribe Bounced() as BouncedPending;
+    subscribe Complained() as ComplainedPending;
+    subscribe Stop() as StoppedPending;
+    on FirstConfirm(Guid subscriberId) { this.Item.Confirm(); goto Confirmed; }
+    on BouncedPending(string email, string detail) { this.Item.MarkStopped(StopReason.Bounced, detail); goto Suppressed; }
+    on ComplainedPending(string email, string detail) { this.Item.MarkStopped(StopReason.Complained, detail); goto Suppressed; }
+    on StoppedPending(Guid subscriberId, string detail) { this.Item.MarkStopped(StopReason.Manual, detail); goto Suppressed; }
+  }
+
+  state Confirmed {
+    // A second confirm (the link clicked twice) is nothing new.
+    subscribe Confirm() as ConfirmedAgain;
+    subscribe Bounced() as BouncedActive;
+    subscribe Complained() as ComplainedActive;
+    subscribe Stop() as StoppedActive;
+    on ConfirmedAgain(Guid subscriberId) { }
+    on BouncedActive(string email, string detail) { this.Item.MarkStopped(StopReason.Bounced, detail); goto Suppressed; }
+    on ComplainedActive(string email, string detail) { this.Item.MarkStopped(StopReason.Complained, detail); goto Suppressed; }
+    on StoppedActive(Guid subscriberId, string detail) { this.Item.MarkStopped(StopReason.Manual, detail); goto Suppressed; }
+  }
+
+  state Suppressed {
+    // Confirming again — from a fresh sign-up's mail — is the owner saying, from the mailbox itself, that it takes mail.
+    subscribe Confirm() as Reconfirmed;
+    subscribe Bounced() as BouncedAgain;
+    subscribe Complained() as ComplainedAgain;
+    on Reconfirmed(Guid subscriberId) {
+      this.Item.StoppedBecause = null;
+      this.Item.StoppedAt = null;
+      this.Item.StopDetail = null;
+      this.Item.Confirm();
+      goto Confirmed;
+    }
+    on BouncedAgain(string email, string detail) { this.Item.MarkStopped(StopReason.Bounced, detail); }
+    on ComplainedAgain(string email, string detail) { this.Item.MarkStopped(StopReason.Complained, detail); }
+  }
+
+  terminal cancel Erased { }
+}

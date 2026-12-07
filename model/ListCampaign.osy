@@ -1,0 +1,47 @@
+namespace Osysharp.MailingLists;
+
+/// A campaign, as a list sends it: the app derives from it and renders its mail for one reader.
+///
+///     public class LetterToList : ListCampaign {
+///       public Newsletter Letter;
+///       public override string Key() { return $"letter-{Letter.Id}"; }
+///       public override RenderedEmail For(ListSubscriber reader, string unsubscribe) {
+///         return LetterMail(Letter, reader.Name ?? "", unsubscribe);
+///       }
+///     }
+public class ListCampaign {
+  /// The same campaign always has the same key — a second send skips everyone the first reached.
+  public virtual string Key() { throw new Exception("A ListCampaign names its Key()."); }
+  /// Its mail for one reader, with the address that lets them leave (put it in the mail's footer).
+  public virtual RenderedEmail For(ListSubscriber reader, string unsubscribe) { throw new Exception("A ListCampaign renders For(reader, unsubscribe)."); }
+
+  /// Sends `campaign` to everyone on `listKey` it has not reached yet — one mail each, through the app's outbox, each with
+  /// its own link to leave and the one-click header. Safe to run again.
+  [SuppressWarning("cost-unbounded-read")]   // a send reaches every reader on the list, and what this campaign already reached
+  public static ListSendResult SendToList(ListCampaign campaign, string listKey) {
+    if (ListInfo.OfKey(listKey) == null) { throw new Exception($"There is no mailing list '{listKey}'."); }
+    var setup = App.Setting<MailingListSetup>();
+    var key = campaign.Key();
+    var list = MailingList.FirstOrDefault(l => l.Key == listKey);
+    var result = new ListSendResult();
+    if (list == null) { return result; }
+    var done = ListDelivery.Where(d => d.Campaign == key).Select(d => d.Subscriber.Id).ToList();
+    foreach (var m in ListMembership.Where(x => x.List == list && x.Active).Include(x => x.Subscriber).ToList()) {
+      var reader = m.Subscriber;
+      if (reader.State != SubscriberState.Confirmed) { result.Skipped = result.Skipped + 1; continue; }
+      if (done.Contains(reader.Id)) { result.AlreadySent = result.AlreadySent + 1; continue; }
+      // ONE link per mail: it opens the preferences page, and it is what the one-click header carries.
+      var link = $"{ListReaderLink.For(reader)}";
+      setup.Mailer.Send(new ListMailOut {
+        To = reader.Email,
+        Mail = campaign.For(reader, ListSubscriber.LinkUrl(setup.PreferencesPath, link)),
+        Unsubscribe = ListSubscriber.LinkUrl(setup.OneClickPath, link, listKey),
+        Key = $"{key}-{reader.Id}",
+      });
+      new ListDelivery { Campaign = key, Subscriber = reader, List = list, At = DateTime.UtcNow };
+      result.Sent = result.Sent + 1;
+    }
+    UnitOfWork.Commit();
+    return result;
+  }
+}

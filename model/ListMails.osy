@@ -1,0 +1,9 @@
+namespace Osysharp.MailingLists;
+
+/// The mail a list sends of its own — the confirmation — one method per kind, so an app can send it in its own frame.
+public class ListMails {
+  /// Asks the reader to confirm their address: the list they joined and the button that confirms it.
+  public virtual RenderedEmail Confirmation(ListSubscriber subscriber, MailingList list, string confirmUrl) {
+    return ListConfirmationMail(subscriber, list, confirmUrl);
+  }
+}

@@ -1,0 +1,32 @@
+# Osysharp.MailingLists — changes
+
+## 1.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `ChooseList(…)` → `ListSubscriber.ChooseList(…)`
+  - `ConfirmSubscription(…)` → `ListSubscriber.ConfirmByLink(…)`
+  - `DeclaredLists()` → `ListInfo.AllDeclared()`
+  - `EraseReader(…)` → `ListSubscriber.EraseAddress(…)`
+  - `ExportReaders(…)` → `ListSubscriber.ExportCsv(…)`
+  - `JoinWithLink(…)` → `ListSubscriber.JoinByLink(…)`
+  - `LeaveWithLink(…)` → `ListSubscriber.LeaveByLink(…)`
+  - `ListAddress(…)` → `ListSubscriber.NormalAddress(…)`
+  - `ListChoicesFor(…)` → `ListSubscriber.ChoicesFor(…)`
+  - `ListLink(…)` → `ListSubscriber.LinkUrl(…)`
+  - `ListReaders(…)` → `ReaderRow.OnList(…)`
+  - `ListSummaries()` → `ListSummary.OfEveryList()`
+  - `OneClickLink(reader, …)` → `reader.OneClickLink(…)`
+  - `OneClickUnsubscribe(…)` → `ListSubscriber.OneClickUnsubscribe(…)`
+  - `PreferencesLink(reader)` → `reader.PreferencesLink()`
+  - `ReaderAddress(…)` → `ListSubscriber.AddressByLink(…)`
+  - `ReaderChoices(…)` → `ListSubscriber.ChoicesByLink(…)`
+  - `ReaderRecord(…)` → `ListSubscriber.RecordOf(…)`
+  - `ReadersFileLink(…)` → `ListSubscriber.ExportLink(…)`
+  - `ReadersOf(…)` → `ListSubscriber.OnList(…)`
+  - `SendToList(…)` → `ListCampaign.SendToList(…)`
+  - `SignUpToList(…)` → `MailingList.SignUp(…)`
+  - `StopAddress(…)` → `ListSubscriber.StopAddress(…)`
+  - `StopReader(reader, …)` → `reader.StopMailing(…)`
+- No longer public, so a project cannot call or draw them: `Confirmation(reader)` (now `reader.Confirm()`), `ListDeclared(…)` (now `ListInfo.OfKey(…)`), `TakeOffList(reader, …)` (now `reader.TakeOffList(…)`), `ListTitle(…)`, the components `ListChoiceRow` and `ListConfirmationMail`, `ActiveListsOf(…)`, `ChoicesOf(…)`, `ConsentLabel(…)`, `Forget(…)`, `JoinList(…)`, `LeaveLists(…)`, `ListFor(…)`, `SendConfirmation(…)`, `StateLabel(…)`, `StopLabel(…)`, `StopMail(…)`. They are the package's own now.
+- No longer public either, so a project cannot call it: `ConfirmReader(…)`. It is the package's own now.
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.MailingLists@1;`, then the calls above.

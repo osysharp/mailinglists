@@ -1,0 +1,66 @@
+namespace Osysharp.MailingLists;
+
+/// A sign-up, as it arrives from a form: anybody may leave one, nobody reads it back. Its workflow — which writes as the
+/// app — finds or makes the reader, records the consent and mails the confirmation, then forgets the address.
+///
+/// ⚑ WHY A DOOR AND NOT A ROW OF ITS OWN. A visitor may not read the list, so they cannot know whether an address is on
+///   it — and must not: "already subscribed" would tell a stranger who reads the shop's letter. Every sign-up gets the
+///   same answer, and what it does is decided where the list is visible.
+[Authority(Extensible)]
+public entity ListSignup {
+  [Required, MaxLength(255)] string Email;
+  [MaxLength(120)] string? Name;
+  [Required, MaxLength(60)] string ListKey;
+  [Required, MaxLength(80)] string Source;
+  [MaxLength(1000)] string? Words;
+  /// The language the form was read in.
+  [MaxLength(20)] string? Language;
+  SignupState State;                                     // no default — SignupHandling owns it
+  DateTime At;
+  security {
+    allow create when IsAnonymous || IsAuthenticated;
+  }
+}
+
+/// A sign-up, handled as the app: it cannot be handled as the visitor, who may not see the list.
+public workflow SignupHandling {
+  Tracks    = ListSignup.State;
+  Autostart = true;
+  Initial   = Received;
+
+  state Received {
+    enter {
+      var s = this.Item;
+      var list = MailingList.ByKey(s.ListKey);
+      var reader = ListSubscriber.FirstOrDefault(x => x.Email == s.Email);
+      if (reader == null) {
+        reader = new ListSubscriber { Email = s.Email, Name = s.Name, Language = s.Language, SignedUpAt = DateTime.UtcNow };
+      } else if (reader.State == SubscriberState.Erased) {
+        // An erased row keeps no address, so this cannot happen — but a sign-up must never revive one.
+        goto Done;
+      }
+      if (reader.Name == null && s.Name != null) { reader.Name = s.Name; }
+      // The language of their latest sign-up is the one they read in now.
+      if (s.Language != null) { reader.Language = s.Language; }
+      var member = reader.Memberships.FirstOrDefault(m => m.List == list);
+      if (member == null) { new ListMembership { Subscriber = reader, List = list, JoinedAt = DateTime.UtcNow }; }
+      else if (!member.Active) { member.Active = true; member.JoinedAt = DateTime.UtcNow; member.LeftAt = null; }
+      new ListConsent { Subscriber = reader, List = list, Kind = ConsentKind.Given, At = DateTime.UtcNow,
+                        Source = s.Source, Words = s.Words };
+      // A reader who has not confirmed (or who was stopped) is asked to — once an hour at most, so a form cannot be
+      // used to flood somebody's inbox.
+      if (reader.State != SubscriberState.Confirmed) {
+        if (reader.ConfirmMailedAt == null || reader.ConfirmMailedAt < DateTime.UtcNow.AddHours(-1)) {
+          reader.SendConfirmation(list);
+        }
+      }
+      // The door forgets the address once it is on the reader's row.
+      s.Email = "handled";
+      s.Name = null;
+      s.Words = null;
+      goto Done;
+    }
+  }
+
+  terminal success Done { }
+}

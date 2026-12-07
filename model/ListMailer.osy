@@ -1,0 +1,12 @@
+namespace Osysharp.MailingLists;
+
+/// Where a list's mail goes out. The app derives from it and hands each mail to its own outbox:
+///
+///     public class AcmeListMailer : ListMailer {
+///       public override void Send(ListMailOut m) { new Outbox { To = m.To, Subject = m.Mail.Subject, … }; }
+///     }
+public class ListMailer {
+  public virtual void Send(ListMailOut mail) {
+    throw new Exception("This app's mailing lists have no mailer: derive from ListMailer, hand each mail to your outbox, and name it in app.MailingLists (`Mailer = new MyListMailer()`).");
+  }
+}

@@ -1,0 +1,25 @@
+namespace Osysharp.MailingLists;
+
+// Sending to a list, and what staff do with one: see who is on it, export it, stop or erase a reader.
+//
+// ⚑ EVERY FUNCTION HERE WORKS ON WHAT THE CALLER CAN READ. The kit grants staff nothing — the app does (README) — so a
+//   caller the app has not made staff finds an empty list, exports an empty file and sends to nobody.
+//
+// ⚑ A SEND IS ONE MAIL PER READER, AND AT MOST ONE. Each mail handed to the app's outbox leaves a `ListDelivery` row
+//   keyed on the campaign and the reader, so a send that is run again — after a timeout, a second press — mails only
+//   the readers it has not reached. Retrying a mail that did not go is the outbox's job.
+
+/// One campaign handed to one reader. Unique per campaign and reader: what makes a send safe to run again.
+[Authority(Extensible)]
+[Unique(Campaign, Subscriber)]
+public entity ListDelivery {
+  /// What was sent — the app's key for its campaign ("campaign-{id}").
+  [Required, MaxLength(120)] string Campaign;
+  [Required] ListSubscriber Subscriber;
+  [Required] MailingList List;
+  DateTime At;
+  security {
+    deny create, update, delete when IsAnonymous;
+    allow read, create when RunsMailingLists;
+  }
+}

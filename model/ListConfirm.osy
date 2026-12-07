@@ -1,0 +1,29 @@
+namespace Osysharp.MailingLists;
+
+using Osysharp.Ui;
+
+/// What a confirm link opens: it confirms the address, and says so. The platform has checked the link before the page
+/// opened — a forged, expired or already-revoked one never gets here (the app's `InvalidLinkSurface` answers it).
+[Composable]
+[AllowAnonymous]
+public component ListConfirm(ListConfirmation link, string heading = "You are on the list",
+                             string body = "Thank you for confirming. The next letter comes to your inbox.") {
+  string problem = "";
+  bool done = false;
+  on mount {
+    problem = ListSubscriber.ConfirmByLink(link);
+    done = true;
+  }
+  render {
+    Stack(gap: 3, label: "Confirmation") {
+      if (!done) { Text("Confirming…", color: Colors.TextMuted); }
+      else if (problem == "") {
+        Text(heading, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.1");
+        Text(body);
+      } else {
+        Text("That did not work", fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.1");
+        Text(problem, role: UiRole.Alert);
+      }
+    }
+  }
+}

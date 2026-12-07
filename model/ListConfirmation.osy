@@ -1,0 +1,4 @@
+namespace Osysharp.MailingLists;
+
+/// The link that confirms an address — sent once, to that address, and good for seven days.
+public grant ListConfirmation for ListSubscriber { Expires = TimeSpan.FromDays(7); }

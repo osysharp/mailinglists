@@ -1,0 +1,11 @@
+namespace Osysharp.MailingLists;
+
+// ⚠ Appended, never inserted.
+public enum ConsentKind {
+  /// Asked to join — the words they agreed to, where.
+  [Label("Asked to join")] Given,
+  /// Confirmed the address from the mail — the proof the mailbox is theirs.
+  [Label("Confirmed")] Confirmed,
+  /// Left — from a mail's link, the preferences page, their account, or staff.
+  [Label("Left")] Withdrawn,
+}

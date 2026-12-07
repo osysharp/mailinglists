@@ -3,9 +3,9 @@
 app MailingListsKitTests {
   model "model/**/*.osy";
   tests "**/*.test.osy";
-  use Osysharp.MailingLists@0;
+  use Osysharp.MailingLists@1;
   use Osysharp.EmailTemplates@0;
   use Osysharp.Workflow;
   use Osysharp.Ui;
-  use Osysharp.Csv@0;
+  use Osysharp.Csv@1;
 }

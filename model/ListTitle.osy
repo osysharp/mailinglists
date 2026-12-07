@@ -1,0 +1,7 @@
+namespace Osysharp.MailingLists;
+
+/// A list's name as a heading: its first letter upper-case. A name is written to read inside a sentence ("send me
+/// the Tuesday letter"), and a row or a switch is not a sentence.
+internal string ListTitle(string name) {
+  return name == "" ? name : name.Substring(0, 1).ToUpper() + name.Substring(1);
+}

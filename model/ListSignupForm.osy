@@ -1,0 +1,38 @@
+namespace Osysharp.MailingLists;
+
+using Osysharp.Ui;
+
+// The lists on the page: the sign-up form, the page a confirm link opens, the page an unsubscribe link opens, a
+// signed-in reader's choices, and the desk. Written in the theme's tokens, so a store's theme dresses them.
+
+/// A sign-up form: an address and a button, with the words the reader agrees to beside it — exactly what is recorded
+/// as their consent. After it, the reader is told to look in their inbox (the same answer for any address).
+[Composable]
+[AllowAnonymous]
+public component ListSignupForm(string listKey, string words, string source = "form", string button = "Sign up",
+                                string placeholder = "Your email address",
+                                string done = "Nearly there. We have sent you a mail: press the button in it to confirm.") {
+  string email = "";
+  string problem = "";
+  bool sent = false;
+
+  action Send() {
+    problem = MailingList.SignUp(email, listKey, source, words);
+    sent = problem == "";
+  }
+
+  render {
+    Stack(gap: 2, label: "Sign up") {
+      if (sent) {
+        Text(done, role: UiRole.Status, fontWeight: FontWeight.Semibold);
+      } else {
+        Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "14rem") { Field("Email", value: email, type: "email", placeholder: placeholder, onEnter: Send); }
+          Button(button, onPress: Send, tone: Tone.Primary);
+        }
+        Text(words, fontSize: FontSize.Label, color: Colors.TextMuted);
+        if (problem != "") { Text(problem, role: UiRole.Alert, color: Colors.Danger, fontSize: FontSize.Label); }
+      }
+    }
+  }
+}

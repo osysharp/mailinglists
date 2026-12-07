@@ -1,0 +1,5 @@
+namespace Osysharp.MailingLists;
+
+/// Whether `email` is the signed-in reader's own address — what lets them see, from their account, which lists they are
+/// on: `policy OwnsListAddress(string email) => email == user.Email;`. Unanswered, no account reads an address.
+virtual policy OwnsListAddress(string email) => false;

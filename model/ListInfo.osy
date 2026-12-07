@@ -1,0 +1,51 @@
+namespace Osysharp.MailingLists;
+
+// What an app tells its mailing lists, once, in `app.MailingLists`:
+//
+//     app.MailingLists = new MailingListSetup {
+//       Lists = [ new ListInfo { Key = "letter", Name = "The monthly letter", Description = "New arrivals, once a month." } ],
+//       Brand = "Acme", Address = "1 Main St, Springfield",
+//       Mailer = new AcmeListMailer(),                  // hands each mail to the app's outbox
+//     };
+//
+// ⚑ THE LISTS ARE DECLARED IN SOURCE. A list is a promise to its readers — its name and what it sends are the words
+//   they agreed to — so it is written where it is reviewed, not typed into a desk. Its row is made the first time
+//   somebody joins it.
+//
+// ⚑ NO KEY TO KEEP. Every link a mail carries is a platform GRANT (Links.osy): signed with the app's own key, which the
+//   platform holds, and checked by the platform before the page or function that takes it runs.
+//
+// ⚑ THE APP SENDS THE MAIL. `Mailer` is the app's own outbox; the kit hands it one mail per reader, with the headers a
+//   mail client needs to offer "Unsubscribe" beside the sender (RFC 2369 / RFC 8058), and a key that makes a retried
+//   hand-over the same mail.
+
+/// One list, as the app declares it.
+public class ListInfo {
+  /// Its key in links and code — letters, digits and hyphens: "letter", "offers".
+  public string Key = "";
+  /// Its name, as a reader sees it: "The monthly letter".
+  public string Name = "";
+  /// What it sends and how often — shown where people sign up, and on the preferences page.
+  public string Description = "";
+  /// Offered on the preferences page to a reader who is not on it. A list you only ever add people to from code (a
+  /// customers' list) is not.
+  public bool Offered = true;
+
+  /// The list the app declares under `key`, or null.
+  internal static ListInfo? OfKey(string key) {
+    foreach (var l in App.Setting<MailingListSetup>().Lists) {
+      if (l.Key == key) { return new ListInfo { Key = l.Key, Name = l.Name, Description = l.Description, Offered = l.Offered }; }
+    }
+    return null;
+  }
+
+  /// Every list the app declares.
+  [AllowAnonymous]
+  public static List<ListInfo> AllDeclared() {
+    List<ListInfo> lists = [];
+    foreach (var l in App.Setting<MailingListSetup>().Lists) {
+      lists.Add(new ListInfo { Key = l.Key, Name = l.Name, Description = l.Description, Offered = l.Offered });
+    }
+    return lists;
+  }
+}

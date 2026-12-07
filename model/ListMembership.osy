@@ -1,0 +1,19 @@
+namespace Osysharp.MailingLists;
+
+/// A reader on one list. `Active`: they want it (it goes to them once their address is confirmed and not stopped).
+[Authority(Extensible)]
+[Unique(Subscriber, List)]
+public entity ListMembership {
+  [Required] ListSubscriber Subscriber;
+  [Required] MailingList List;
+  bool Active = true;
+  DateTime JoinedAt;
+  DateTime? LeftAt;
+  security {
+    deny create, update, delete when IsAnonymous;
+    // …and which lists that reader is on, so the preferences page shows where they stand.
+    allow read by ListReaderLink where Subscriber == ListReaderLink.Row;
+    allow read when RunsMailingLists;
+    allow read when IsAuthenticated where OwnsListAddress(Subscriber.Email);
+  }
+}

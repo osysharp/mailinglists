@@ -1,0 +1,39 @@
+namespace Osysharp.MailingLists;
+
+/// A list — made the first time somebody joins it; its name and what it sends are the app's declaration (`ListInfo`).
+[Authority(Extensible)]
+public entity MailingList {
+  [Required, Unique, MaxLength(60)] string Key;
+  [Required, MaxLength(120)] string Name;
+  security {
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when RunsMailingLists;
+  }
+
+  // ── the doors ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /// Somebody asks to join `listKey` from a form — their address, where (`source`: "footer", "checkout"…), and the
+  /// exact words beside the box they ticked or the button they pressed. Answers "" once it is taken, or the sentence to
+  /// show. The same answer whether the address is new, waiting or already on the list — a stranger learns nothing.
+  [AllowAnonymous]
+  public static string SignUp(string email, string listKey, string source, string words, string name = "") {
+    var address = ListSubscriber.NormalAddress(email);
+    if (!address.Contains("@") || address.Length < 5 || address.Contains(" ")) { return "That does not look like an email address."; }
+    if (ListInfo.OfKey(listKey) == null) { return $"There is no list '{listKey}'."; }
+    if (words.Trim() == "") { throw new Exception("A sign-up records the words the reader agreed to — pass them."); }
+    new ListSignup { Email = address, Name = name.Trim() == "" ? null : name.Trim(), ListKey = listKey, Language = Session.Language,
+                     Source = source == "" ? "form" : source, Words = words, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return "";
+  }
+
+  /// The list row for `key`, made the first time it is needed. Refuses a key the app does not declare.
+  internal static MailingList ByKey(string key) {
+    var declared = ListInfo.OfKey(key);
+    if (declared == null) { throw new Exception($"There is no mailing list '{key}' — declare it in app.MailingLists."); }
+    var row = MailingList.FirstOrDefault(l => l.Key == key);
+    if (row == null) { row = new MailingList { Key = key, Name = declared.Name }; }
+    else if (row.Name != declared.Name) { row.Name = declared.Name; }
+    return row;
+  }
+}

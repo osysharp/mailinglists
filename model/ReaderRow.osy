@@ -1,0 +1,42 @@
+namespace Osysharp.MailingLists;
+
+/// One reader as the desk lists them.
+public class ReaderRow {
+  public Guid Id;
+  public string Email = "";
+  public string Name = "";
+  public string State = "";
+  public string Lists = "";
+  public string Since = "";
+  public string Stopped = "";
+
+  /// The newest `take` readers on `listKey` ("" for everyone on any list) — for the desk, a page at a time.
+  public static List<ReaderRow> OnList(string listKey, int take = 100) {
+    var readers = listKey == ""
+      ? ListSubscriber.Where(s => s.State != SubscriberState.Erased).OrderByDescending(s => s.SignedUpAt).Take(take).ToList()
+      : ListMembership.Where(m => m.List.Key == listKey && m.Active).Select(m => m.Subscriber)
+          .OrderByDescending(s => s.SignedUpAt).Take(take).ToList();
+    var lists = ActiveListsOf(readers);
+    List<ReaderRow> rows = [];
+    foreach (var s in readers) {
+      rows.Add(new ReaderRow {
+        Id = s.Id, Email = s.Email, Name = s.Name ?? "", State = ListSubscriber.StateLabel(s.State),
+        Lists = string.Join(", ", lists.Where(m => m.Subscriber.Id == s.Id).Select(m => m.List.Name).ToList()),
+        Since = (s.ConfirmedAt ?? s.SignedUpAt).ToString("yyyy-MM-dd"),
+        Stopped = s.StoppedBecause == null ? "" : $"{ListSubscriber.StopLabel(s.StoppedBecause!.Value)}{(s.StopDetail == null ? "" : " — " + s.StopDetail)}",
+      });
+    }
+    return rows;
+  }
+
+  /// The lists `readers` are on — every one of theirs in one read, with its list, rather than a read per reader.
+  [SuppressWarning("cost-unbounded-read")]   // the memberships of the readers the caller already holds — a few lists each
+  internal static List<ListMembership> ActiveListsOf(List<ListSubscriber> readers) {
+    if (readers.Count == 0) { return []; }
+    // In one order whatever order the readers came in — the desk's list (newest first) and its export (by address) then
+    // ask the SAME read, which a unit of work sends once. Unsorted, the second was sent again or not depending on how
+    // the two orders happened to fall.
+    var ids = readers.Select(s => s.Id).OrderBy(id => id).ToList();
+    return ListMembership.Where(m => ids.Contains(m.Subscriber.Id) && m.Active).Include(m => m.List).ToList();
+  }
+}

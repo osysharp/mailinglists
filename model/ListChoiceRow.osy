@@ -1,0 +1,17 @@
+namespace Osysharp.MailingLists;
+
+using Osysharp.Ui;
+
+/// One list on a reader's account: its switch, what it sends, and where the address stands.
+[Composable]
+internal component ListChoiceRow(ListChoice choice, Action onToggle) {
+  bool on = choice.On;
+  render {
+    Stack(gap: 1, label: ListTitle(choice.Name)) {
+      Switch(ListTitle(choice.Name), value: on, onToggle: onToggle);
+      if (choice.Description != "") { Text(choice.Description, color: Colors.TextMuted, fontSize: FontSize.Label); }
+      if (choice.Waiting) { Text("Waiting for you to confirm from your inbox.", fontSize: FontSize.Label); }
+      if (choice.Stopped) { Text("Mail to this address has stopped: it bounced, or a mail was marked as spam.", fontSize: FontSize.Label); }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+namespace Osysharp.MailingLists;
+
+/// One act of consent — given, confirmed or withdrawn — with when, where and the words.
+[Authority(Extensible)]
+public entity ListConsent {
+  [Required] ListSubscriber Subscriber;
+  /// The list it was about; null for every list at once (confirming the address, leaving everything).
+  MailingList? List;
+  ConsentKind Kind;
+  DateTime At;
+  /// Where it happened — "checkout", "footer", "account", "unsubscribe link", "staff".
+  [Required, MaxLength(80)] string Source;
+  /// The exact words shown beside the box they ticked or the button they pressed.
+  [MaxLength(1000)] string? Words;
+  security {
+    deny create, update, delete when IsAnonymous;
+    allow read when RunsMailingLists;
+    allow read when IsAuthenticated where OwnsListAddress(Subscriber.Email);
+  }
+}

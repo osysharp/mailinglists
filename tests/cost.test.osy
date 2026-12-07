@@ -24,13 +24,13 @@ DeskCost AskTheDesk() {
   var cost = new DeskCost();
   runas (Desk) {
     var mark = Cost.Mark();
-    cost.Rows = ListReaders("letter");
+    cost.Rows = ReaderRow.OnList("letter");
     cost.Readers = Cost.StatementsSince(mark);
     mark = Cost.Mark();
-    cost.Lists = ListSummaries();
+    cost.Lists = ListSummary.OfEveryList();
     cost.CountsRows = Cost.RowsReadSince(mark);
     mark = Cost.Mark();
-    cost.Csv = ExportReaders("letter");
+    cost.Csv = ListSubscriber.ExportCsv("letter");
     cost.Export = Cost.StatementsSince(mark);
   }
   return cost;
@@ -51,7 +51,7 @@ void the_desk_reads_the_same_however_many_readers_a_list_has() {
   Assert.True(six.Rows.All(r => r.Lists != ""));                              // each still names its list
   Assert.Equal(6, six.Lists.Single(l => l.Key == "letter").Readers);
   Assert.Contains("six4@example.test", six.Csv);
-  runas (Desk) { Assert.Equal(3, ListReaders("letter", 3).Count); }      // the desk reads a page, newest first
+  runas (Desk) { Assert.Equal(3, ReaderRow.OnList("letter", 3).Count); }      // the desk reads a page, newest first
   Assert.Equal(two.Readers, six.Readers);
   Assert.Equal(two.CountsRows, six.CountsRows);
   Assert.Equal(two.Export, six.Export);

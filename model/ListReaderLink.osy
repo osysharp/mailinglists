@@ -1,0 +1,27 @@
+namespace Osysharp.MailingLists;
+
+// The links a list's mail carries, and the doors they open — with no sign-in.
+//
+// A link is a GRANT: the platform mints it for ONE reader's row, signs it with the app's own key, and checks
+// it before any function that takes one runs — its signature, that it is this app's and this grant's, that it has not
+// expired, and that it has not been taken back. There is no key for the app to keep: the platform holds it.
+//
+//   `ListReaderLink` — at the foot of every list mail: the reader sees which lists they are on, and changes them. It
+//                      reads that one reader and their memberships, and nothing else (the `security` blocks in
+//                      Lists.osy). Every CHANGE is still made by the reader's own workflow, found by the row's id.
+//   `ListConfirmation` — the double opt-in mail: it confirms the address it was sent to, for seven days.
+//
+// Erasing a reader takes back every link ever sent to them (`ListReaderLink.RevokeAll`, in `ListSubscriber.Forget`).
+//
+// SECURITY-INVARIANT(list-links-are-signed): every change a visitor makes without signing in — confirming an address,
+//   leaving a list, joining one from the preferences page, the one-click unsubscribe — takes a GRANT the platform
+//   verified before the function ran (a forged, expired, revoked or other-grant link never reaches the body), and the
+//   change is made by the reader's own workflow, never by a write aimed at a row. Failure modes: anybody unsubscribing
+//   (or subscribing) anybody by guessing ids, a confirmation link used to manage lists or the other way round, an old
+//   confirmation link confirming months later. Guarded by lists.test.osy
+//   a_link_signed_for_another_reader_or_another_purpose_does_nothing and
+//   a_confirmation_link_that_has_expired_confirms_nothing.
+
+/// What a reader's mails let them do without signing in: see which lists they are on, and join or leave them — for a
+/// year from the mail. One reader; nothing else.
+public grant ListReaderLink for ListSubscriber { Expires = TimeSpan.FromDays(365); }

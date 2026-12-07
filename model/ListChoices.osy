@@ -1,0 +1,25 @@
+namespace Osysharp.MailingLists;
+
+/// A signed-in reader's lists, from their account: one switch per list. Joining sends a confirmation to an address
+/// that has not confirmed yet — an account is not proof the mailbox is theirs. `email` is the account's address; the
+/// app grants its users their own row (`where Email == user.Email`, README).
+[Composable]
+public component ListChoices(string email, string source = "account") {
+  List<ListChoice> choices = [];
+  string note = "";
+  on mount { choices = ListSubscriber.ChoicesFor(email); }
+  action Toggle(ListChoice c) {
+    note = ListSubscriber.ChooseList(email, c.Key, !c.On, source, c.On ? "" : $"Yes, send me {c.Name}. I can leave at any time.");
+    choices = ListSubscriber.ChoicesFor(email);
+    if (note == "") {
+      var now = choices.FirstOrDefault(x => x.Key == c.Key);
+      if (now != null && now.Waiting) { note = $"We have sent a mail to {email}: press the button in it to confirm."; }
+    }
+  }
+  render {
+    Stack(gap: 3, label: "Mail from us") {
+      foreach (var c in choices) { ListChoiceRow(c, () => Toggle(c), key: c.Key + (c.On ? ":on" : ":off")); }
+      if (note != "") { Text(note, role: UiRole.Status, fontSize: FontSize.Label); }
+    }
+  }
+}

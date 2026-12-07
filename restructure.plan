@@ -1,0 +1,316 @@
+# restructure.plan — Osysharp.MailingLists
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 72 declarations: 40 given a home (10 as instance members, 2 beside their type), 0 tied, 1 with no home, 31 stay.
+# names: 22 renamed, 0 need a name, 16 keep theirs.
+
+## dependents — 3 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/grounds-and-grapes  app
+../shop                        package
+../shop/tests                  app
+
+## docs — 2 pages read, 9 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/mailing-lists-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/mailing-lists-kit.md:32
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/mailing-lists-kit.md:44
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/mailing-lists-kit.md:53
+# left untouched, does not parse as Osy#: README.md:28
+# left untouched, does not parse as Osy#: README.md:66
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:10: ChooseList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:117: ListFor
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:118: ListFor
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:11: SignUpToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:12: JoinWithLink
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:15: ConfirmSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:16: ConfirmSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:17: ConfirmSubscription
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:193: SendToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:194: SendToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:199: SignUpToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:200: SignUpToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:203: SignUpToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:204: SignUpToList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:207: StopReader
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:208: StopReader
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:71: LeaveWithLink
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:72: LeaveWithLink
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:73: LeaveWithLink
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:74: JoinWithLink
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:7: ChooseList
+# ../../Apps/grounds-and-grapes/locales/sv.Osysharp.MailingLists.osy:8: ChooseList
+# ../../Docs/reference/ui/mailing-lists-kit.md:14: SignUpToList
+# ../../Docs/reference/ui/mailing-lists-kit.md:15: SendToList
+# ../../Docs/reference/ui/mailing-lists-kit.md:16: StopAddress
+# README.md:78: OneClickLink
+# README.md:78: OneClickUnsubscribe
+# README.md:78: PreferencesLink
+# README.md:80: ListReaders
+# README.md:80: ListSummaries
+# README.md:80: ReadersOf
+# locales/ar.osy:10: ChooseList
+# locales/ar.osy:11: SignUpToList
+# locales/ar.osy:129: ListFor
+# locales/ar.osy:12: JoinWithLink
+# locales/ar.osy:130: ListFor
+# locales/ar.osy:15: ConfirmSubscription
+# locales/ar.osy:16: ConfirmSubscription
+# locales/ar.osy:17: ConfirmSubscription
+# locales/ar.osy:228: SendToList
+# locales/ar.osy:229: SendToList
+# locales/ar.osy:234: SignUpToList
+# locales/ar.osy:235: SignUpToList
+# locales/ar.osy:238: SignUpToList
+# locales/ar.osy:239: SignUpToList
+# locales/ar.osy:242: StopReader
+# locales/ar.osy:243: StopReader
+# locales/ar.osy:70: LeaveWithLink
+# locales/ar.osy:71: LeaveWithLink
+# locales/ar.osy:72: LeaveWithLink
+# locales/ar.osy:73: JoinWithLink
+# locales/ar.osy:7: ChooseList
+# locales/ar.osy:8: ChooseList
+# locales/sv.osy:10: ChooseList
+# locales/sv.osy:11: SignUpToList
+# locales/sv.osy:129: ListFor
+# locales/sv.osy:12: JoinWithLink
+# locales/sv.osy:130: ListFor
+# locales/sv.osy:15: ConfirmSubscription
+# locales/sv.osy:16: ConfirmSubscription
+# locales/sv.osy:17: ConfirmSubscription
+# locales/sv.osy:228: SendToList
+# locales/sv.osy:229: SendToList
+# locales/sv.osy:234: SignUpToList
+# locales/sv.osy:235: SignUpToList
+# locales/sv.osy:238: SignUpToList
+# locales/sv.osy:239: SignUpToList
+# locales/sv.osy:242: StopReader
+# locales/sv.osy:243: StopReader
+# locales/sv.osy:70: LeaveWithLink
+# locales/sv.osy:71: LeaveWithLink
+# locales/sv.osy:72: LeaveWithLink
+# locales/sv.osy:73: JoinWithLink
+# locales/sv.osy:7: ChooseList
+# locales/sv.osy:8: ChooseList
+# model/Lists.osy:257: Forget
+
+## homes — name, kind, home, as; why; how many references name it
+ActiveListsOf           function  -> ReaderRow           static              # pinned · 2 references in 1 file
+ChoicesOf               function  -> ListSubscriber      static              # names it most · 2 references in 2 files
+ChooseList              function  -> ListSubscriber      static              # names it most · 2 references in 2 files
+ConfirmReader           function  -> ListSubscriber      instance (reader)   # first parameter · 2 references in 1 file
+ConfirmSubscription     function  -> ListSubscriber      static              # pinned · 7 references in 4 files
+ConsentLabel            function  -> ListSubscriber      static              # its users · 1 reference in 1 file
+DeclaredLists           function  -> ListInfo            static              # pinned · 4 references in 3 files
+EraseReader             function  -> ListSubscriber      static              # names it most · 5 references in 3 files
+ExportReaders           function  -> ListSubscriber      static              # pinned · 5 references in 3 files
+Forget                  function  -> ListSubscriber      instance (reader)   # first parameter · 1 reference in 1 file
+JoinList                function  -> ListSubscriber      instance (reader)   # first parameter · 1 reference in 1 file
+JoinWithLink            function  -> ListSubscriber      static              # pinned · 3 references in 2 files
+LeaveLists              function  -> ListSubscriber      instance (reader)   # first parameter · 1 reference in 1 file
+LeaveWithLink           function  -> ListSubscriber      static              # pinned · 4 references in 2 files
+ListAddress             function  -> ListSubscriber      static              # pinned · 7 references in 4 files
+ListChoicesFor          function  -> ListSubscriber      static              # names it most · 4 references in 3 files
+ListDeclared            function  -> ListInfo            static              # pinned · 5 references in 4 files
+ListFor                 function  -> MailingList         static              # returns its type · 2 references in 1 file
+ListLink                function  -> ListSubscriber      static              # pinned · 7 references in 4 files
+ListReaders             function  -> ReaderRow           static              # pinned · 5 references in 3 files
+ListSummaries           function  -> ListSummary         static              # pinned · 2 references in 2 files
+OneClickLink            function  -> ListSubscriber      instance (reader)   # first parameter · no references
+OneClickUnsubscribe     function  -> ListSubscriber      static              # pinned · 2 references in 2 files; used by new Endpoint(OneClickUnsubscribe)
+PreferencesLink         function  -> ListSubscriber      instance (reader)   # first parameter · no references
+ReaderAddress           function  -> ListSubscriber      static              # pinned · 3 references in 2 files
+ReaderChoices           function  -> ListSubscriber      static              # pinned · 4 references in 2 files
+ReaderRecord            function  -> ListSubscriber      static              # names it most · 1 reference in 1 file
+ReadersFileLink         function  -> ListSubscriber      static              # pinned · 1 reference in 1 file
+ReadersOf               function  -> ListSubscriber      static              # pinned · 24 references in 4 files
+SendConfirmation        function  -> ListSubscriber      instance (reader)   # first parameter · 1 reference in 1 file
+SendToList              function  -> ListCampaign        static              # pinned · 2 references in 2 files
+SignUpToList            function  -> MailingList         static              # pinned · 19 references in 6 files
+StateLabel              function  -> ListSubscriber      static              # pinned · 3 references in 1 file
+StopAddress             function  -> ListSubscriber      static              # pinned · 4 references in 2 files
+StopLabel               function  -> ListSubscriber      static              # pinned · 1 reference in 1 file
+StopMail                function  -> ListSubscriber      instance (reader)   # first parameter · 8 references in 1 file
+StopReader              function  -> ListSubscriber      instance (reader)   # first parameter · no references
+TakeOffList             function  -> ListSubscriber      instance (reader)   # first parameter · no references
+
+## beside — a workflow stays its own type, in its tracked entity's file
+SignupHandling          workflow  -> ListSignup          # it tracks ListSignup; a workflow stays its own type
+SubscriberLifecycle     workflow  -> ListSubscriber      # it tracks ListSubscriber; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+ListChoice              class     -> model/ListChoice.osy    # from model/Account.osy
+ListReaderLink          class     -> model/ListReaderLink.osy # from model/Links.osy
+ListConfirmation        class     -> model/ListConfirmation.osy # from model/Links.osy
+ListSignupForm          component -> model/ListSignupForm.osy # from model/ListPages.osy
+ListConfirm             component -> model/ListConfirm.osy   # from model/ListPages.osy
+ListTitle               function  -> model/ListTitle.osy     # from model/ListPages.osy
+ListPreferences         component -> model/ListPreferences.osy # from model/ListPages.osy
+ListChoices             component -> model/ListChoices.osy   # from model/ListPages.osy
+ListChoiceRow           component -> model/ListChoiceRow.osy # from model/ListPages.osy
+DeskMailingLists        component -> model/DeskMailingLists.osy # from model/ListPages.osy
+RunsMailingLists        policy    -> model/RunsMailingLists.osy # from model/Lists.osy
+OwnsListAddress         policy    -> model/OwnsListAddress.osy # from model/Lists.osy
+SubscriberState         enum      -> model/SubscriberState.osy # from model/Lists.osy
+ConsentKind             enum      -> model/ConsentKind.osy   # from model/Lists.osy
+StopReason              enum      -> model/StopReason.osy    # from model/Lists.osy
+MailingList             entity    -> model/MailingList.osy   # from model/Lists.osy
+ListSubscriber          entity    -> model/ListSubscriber.osy # from model/Lists.osy
+ListMembership          entity    -> model/ListMembership.osy # from model/Lists.osy
+ListConsent             entity    -> model/ListConsent.osy   # from model/Lists.osy
+ListSignup              entity    -> model/ListSignup.osy    # from model/Lists.osy
+SignupState             enum      -> model/SignupState.osy   # from model/Lists.osy
+SignupHandling          workflow  -> model/ListSignup.osy    # from model/Lists.osy
+SubscriberLifecycle     workflow  -> model/ListSubscriber.osy # from model/Lists.osy
+ListConfirmationMail    component -> model/ListConfirmationMail.osy # from model/Mail.osy
+ListDelivery            entity    -> model/ListDelivery.osy  # from model/Sending.osy
+ListCampaign            class     -> model/ListCampaign.osy  # from model/Sending.osy
+ListSendResult          class     -> model/ListSendResult.osy # from model/Sending.osy
+ListSummary             class     -> model/ListSummary.osy   # from model/Sending.osy
+ReaderRow               class     -> model/ReaderRow.osy     # from model/Sending.osy
+ListInfo                class     -> model/ListInfo.osy      # from model/Setup.osy
+ListMailOut             class     -> model/ListMailOut.osy   # from model/Setup.osy
+ListMailer              class     -> model/ListMailer.osy    # from model/Setup.osy
+ListMails               class     -> model/ListMails.osy     # from model/Setup.osy
+MailingListSetup        class     -> model/MailingListSetup.osy # from model/Setup.osy
+
+## stays
+ConsentKind             enum      # an enum keeps its name and place (it may type a stored field)
+DeskMailingLists        component # a type of its own
+ListCampaign            class     # a class with behaviour stays its own type
+ListChoice              class     # kept a type of its own: your `keep` line
+ListChoiceRow           component # a type of its own
+ListChoices             component # a type of its own
+ListConfirm             component # a type of its own
+ListConfirmation        class     # kept a type of its own: your `keep` line
+ListConfirmationMail    component # a type of its own
+ListConsent             entity    # a type of its own
+ListDelivery            entity    # a type of its own
+ListInfo                class     # a class the plan gives members stays its own type
+ListMailOut             class     # kept a type of its own: your `keep` line
+ListMailer              class     # a class with behaviour stays its own type
+ListMails               class     # a class with behaviour stays its own type
+ListMembership          entity    # a type of its own
+ListPreferences         component # a type of its own
+ListReaderLink          class     # kept a type of its own: your `keep` line
+ListSendResult          class     # kept a type of its own: your `keep` line
+ListSignup              entity    # a type of its own
+ListSignupForm          component # a type of its own
+ListSubscriber          entity    # a type of its own
+ListSummary             class     # a class the plan gives members stays its own type
+MailingList             entity    # a type of its own
+MailingListSetup        class     # its full name is a stored key — `Osysharp.MailingLists.MailingListSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+OwnsListAddress         policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ReaderRow               class     # a class the plan gives members stays its own type
+RunsMailingLists        policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+SignupState             enum      # an enum keeps its name and place (it may type a stored field)
+StopReason              enum      # an enum keeps its name and place (it may type a stored field)
+SubscriberState         enum      # an enum keeps its name and place (it may type a stored field)
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+ListTitle               function  # 4 references in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ChoicesOf
+ConfirmReader
+ConsentLabel
+Forget
+JoinList
+LeaveLists
+StopMail
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+ListChoiceRow           # drawn only by ListChoices, ListPreferences
+
+## pins
+pin ActiveListsOf -> ReaderRow
+pin ConfirmSubscription -> ListSubscriber
+pin DeclaredLists -> ListInfo
+pin ExportReaders -> ListSubscriber
+pin JoinWithLink -> ListSubscriber
+pin LeaveWithLink -> ListSubscriber
+pin ListAddress -> ListSubscriber
+pin ListDeclared -> ListInfo
+pin ListLink -> ListSubscriber
+pin ListReaders -> ReaderRow
+pin ListSummaries -> ListSummary
+pin OneClickUnsubscribe -> ListSubscriber
+pin ReaderAddress -> ListSubscriber
+pin ReaderChoices -> ListSubscriber
+pin ReadersFileLink -> ListSubscriber
+pin ReadersOf -> ListSubscriber
+pin SendToList -> ListCampaign
+pin SignUpToList -> MailingList
+pin StateLabel -> ListSubscriber
+pin StopAddress -> ListSubscriber
+pin StopLabel -> ListSubscriber
+keep ListChoice
+keep ListConfirmation
+keep ListMailOut
+keep ListReaderLink
+keep ListSendResult
+internal ActiveListsOf
+private ChoicesOf
+internal ConfirmReader
+internal ConsentLabel
+internal Forget
+internal JoinList
+internal LeaveLists
+internal ListFor
+internal SendConfirmation
+internal StateLabel
+internal StopLabel
+internal StopMail
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+ActiveListsOf           ReaderRow.ActiveListsOf             ReaderRow.ActiveListsOf
+ChoicesOf               ListSubscriber.ChoicesOf            ListSubscriber.ChoicesOf
+ChooseList              ListSubscriber.ChooseList           ListSubscriber.ChooseList
+ConfirmReader           reader.ConfirmReader                reader.Confirm                      # yours
+ConfirmSubscription     ListSubscriber.ConfirmSubscription  ListSubscriber.ConfirmByLink        # yours
+ConsentLabel            ListSubscriber.ConsentLabel         ListSubscriber.ConsentLabel
+DeclaredLists           ListInfo.DeclaredLists              ListInfo.AllDeclared                # yours
+EraseReader             ListSubscriber.EraseReader          ListSubscriber.EraseAddress         # yours
+ExportReaders           ListSubscriber.ExportReaders        ListSubscriber.ExportCsv            # yours
+Forget                  reader.Forget                       reader.Forget
+JoinList                reader.JoinList                     reader.JoinList
+JoinWithLink            ListSubscriber.JoinWithLink         ListSubscriber.JoinByLink           # yours
+LeaveLists              reader.LeaveLists                   reader.LeaveLists
+LeaveWithLink           ListSubscriber.LeaveWithLink        ListSubscriber.LeaveByLink          # yours
+ListAddress             ListSubscriber.ListAddress          ListSubscriber.NormalAddress        # needs a name: one word (candidate `Address`); yours
+ListChoicesFor          ListSubscriber.ChoicesFor           ListSubscriber.ChoicesFor
+ListDeclared            ListInfo.ListDeclared               ListInfo.OfKey                      # needs a name: one word (candidate `Declared`); yours
+ListFor                 MailingList.ListFor                 MailingList.ByKey                   # needs a name: a lone preposition (`For`); yours
+ListLink                ListSubscriber.ListLink             ListSubscriber.LinkUrl              # needs a name: one word (candidate `Link`); yours
+ListReaders             ReaderRow.ListReaders               ReaderRow.OnList                    # yours
+ListSummaries           ListSummary.ListSummaries           ListSummary.OfEveryList             # needs a name: empty; yours
+OneClickLink            reader.OneClickLink                 reader.OneClickLink
+OneClickUnsubscribe     ListSubscriber.OneClickUnsubscribe  ListSubscriber.OneClickUnsubscribe
+PreferencesLink         reader.PreferencesLink              reader.PreferencesLink
+ReaderAddress           ListSubscriber.ReaderAddress        ListSubscriber.AddressByLink        # yours
+ReaderChoices           ListSubscriber.ReaderChoices        ListSubscriber.ChoicesByLink        # yours
+ReaderRecord            ListSubscriber.ReaderRecord         ListSubscriber.RecordOf             # yours
+ReadersFileLink         ListSubscriber.ReadersFileLink      ListSubscriber.ExportLink           # yours
+ReadersOf               ListSubscriber.ReadersOf            ListSubscriber.OnList               # yours
+SendConfirmation        reader.SendConfirmation             reader.SendConfirmation
+SendToList              ListCampaign.SendToList             ListCampaign.SendToList
+SignUpToList            MailingList.SignUpToList            MailingList.SignUp                  # yours
+StateLabel              ListSubscriber.StateLabel           ListSubscriber.StateLabel
+StopAddress             ListSubscriber.StopAddress          ListSubscriber.StopAddress
+StopLabel               ListSubscriber.StopLabel            ListSubscriber.StopLabel
+StopMail                reader.StopMail                     reader.MarkStopped                  # yours
+StopReader              reader.StopReader                   reader.StopMailing                  # yours
+TakeOffList             reader.TakeOffList                  reader.TakeOffList

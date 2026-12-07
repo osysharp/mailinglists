@@ -1,0 +1,25 @@
+namespace Osysharp.MailingLists;
+
+/// A list as the desk shows it.
+public class ListSummary {
+  public string Key = "";
+  public string Name = "";
+  public string Description = "";
+  /// Confirmed, not stopped — who a send reaches.
+  public int Readers = 0;
+  /// Signed up, not confirmed yet.
+  public int Waiting = 0;
+
+  /// Every declared list with how many it reaches.
+  public static List<ListSummary> OfEveryList() {
+    List<ListSummary> rows = [];
+    foreach (var l in App.Setting<MailingListSetup>().Lists) {
+      // Counted in the read — not every reader's state fetched to count here.
+      var key = l.Key;
+      rows.Add(new ListSummary { Key = l.Key, Name = l.Name, Description = l.Description,
+                                 Readers = ListMembership.Count(m => m.List.Key == key && m.Active && m.Subscriber.State == SubscriberState.Confirmed),
+                                 Waiting = ListMembership.Count(m => m.List.Key == key && m.Active && m.Subscriber.State == SubscriberState.Pending) });
+    }
+    return rows;
+  }
+}

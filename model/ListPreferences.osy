@@ -1,0 +1,50 @@
+namespace Osysharp.MailingLists;
+
+using Osysharp.Ui;
+
+/// What a mail's "manage your mail" link opens: the address it came to, every list with a switch that shows whether
+/// the reader is on it, and "Unsubscribe from everything". Nobody signs in — the link is the permission, it reads only
+/// the reader it was sent to, and the platform has checked it before the page opens.
+[Composable]
+[AllowAnonymous]
+public component ListPreferences(ListReaderLink link, string heading = "Your mail from us") {
+  List<ListChoice> choices = [];
+  string address = "";
+  string note = "";
+
+  on mount { Load(); }
+  action Load() {
+    choices = ListSubscriber.ChoicesByLink(link);
+    address = ListSubscriber.AddressByLink(link);
+  }
+  action Toggle(ListChoice c) {
+    var problem = c.On ? ListSubscriber.LeaveByLink(link, c.Key) : ListSubscriber.JoinByLink(link, c.Key, $"Yes, send me {c.Name}. I can leave at any time.");
+    note = problem != "" ? problem : c.On ? $"You will no longer get {c.Name}." : $"You are on {c.Name}.";
+    choices = ListSubscriber.ChoicesByLink(link);
+  }
+  action LeaveAll() {
+    var problem = ListSubscriber.LeaveByLink(link, "");
+    note = problem != "" ? problem : "Done. You will not get mail from any of our lists.";
+    choices = ListSubscriber.ChoicesByLink(link);
+  }
+
+  render {
+    Stack(gap: 5, label: "Your mail from us") {
+      if (heading != "") {
+        Text(heading, fontFamily: Font.Display, fontSize: FontSize.Title, fontWeight: FontWeight.Bold, lineHeight: "1.1");
+      }
+      if (address != "") { Text($"For {address}. Switch any of them on or off.", color: Colors.TextMuted); }
+      Stack(gap: 4) {
+        // Keyed by the list AND where it stands: the row's switch is seeded from `On`, so a new answer from the server
+        // (everything left at once, a refused change) is a fresh row showing it — and a shorter list keeps each row
+        // with its own list rather than its position.
+        foreach (var c in choices) { ListChoiceRow(c, () => Toggle(c), key: c.Key + (c.On ? ":on" : ":off")); }
+      }
+      if (note != "") { Text(note, role: UiRole.Status, fontWeight: FontWeight.Semibold); }
+      // With one list, its own switch already is "everything".
+      if (choices.Count > 1 && choices.Any(c => c.On)) {
+        Row() { Button("Unsubscribe from everything", onPress: LeaveAll, tone: Tone.Ghost); }
+      }
+    }
+  }
+}

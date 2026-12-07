@@ -1,0 +1,17 @@
+namespace Osysharp.MailingLists;
+
+// A signed-in reader's lists, from their account — or staff's view of one reader. Both work on the reader the CALLER
+// can see: a user their own address (the app's `OwnsListAddress`), staff every address (`RunsMailingLists`).
+
+/// One declared list, and where an address stands with it.
+public class ListChoice {
+  public string Key = "";
+  public string Name = "";
+  public string Description = "";
+  /// On the list — they want it.
+  public bool On = false;
+  /// On it, but the address is not confirmed yet: nothing is sent until it is.
+  public bool Waiting = false;
+  /// On it, but mail to the address is stopped (it bounced, or was marked as spam).
+  public bool Stopped = false;
+}

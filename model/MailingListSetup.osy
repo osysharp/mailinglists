@@ -1,0 +1,20 @@
+namespace Osysharp.MailingLists;
+
+[AppSetting("MailingLists")]
+public class MailingListSetup {
+  public List<ListInfo> Lists = [];
+  /// The sender, as a reader knows it — in the default confirmation mail's frame.
+  public string Brand = "";
+  /// Where the sender is. A marketing mail must say so.
+  public string Address = "";
+  /// Where the app's pages are, after `App.BaseUrl`. `{link}` stands for the grant the link carries — the page's route
+  /// parameter of that name takes it (`[Route("/newsletter/{link}")] component P(ListReaderLink link)`).
+  public string ConfirmPath = "/newsletter/confirm/{link}";
+  public string PreferencesPath = "/newsletter/{link}";
+  /// Where a mail client POSTs the one-click unsubscribe (RFC 8058) — an API route the app declares for
+  /// `ListSubscriber.OneClickUnsubscribe` (README). It goes in every list mail's `List-Unsubscribe` header; `{list}` is the list the
+  /// mail was sent to.
+  public string OneClickPath = "/lists/leave/{list}/{link}";
+  public ListMailer Mailer = new ListMailer();
+  public ListMails Mails = new ListMails();
+}

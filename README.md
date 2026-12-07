@@ -15,7 +15,7 @@ providers expect:
   one reader each, one purpose each (a confirm link cannot unsubscribe, a forged or edited one does nothing), checked by
   the platform before the page opens or the kit runs, and taken back when the reader is erased. What they ask for is
   done by the reader's own workflow, so a visitor holding one changes that one reader and nothing else.
-- **Bounces and complaints stop an address.** Tell the kit what the mail provider's webhook said (`StopAddress`) and
+- **Bounces and complaints stop an address.** Tell the kit what the mail provider's webhook said (`ListSubscriber.StopAddress`) and
   nothing is sent there again until its owner confirms it afresh.
 - **Sending through your own outbox.** A campaign goes out one mail per confirmed reader through the app's outbox —
   retried there — each with its own way out, and a send run twice mails nobody twice.
@@ -26,7 +26,7 @@ providers expect:
 
 ```osy
 // app.osy
-use Osysharp.MailingLists@0;
+use Osysharp.MailingLists@1;
 ```
 
 ```osy
@@ -53,7 +53,7 @@ public class AcmeListMailer : ListMailer {
 }
 ```
 
-With Resend, send the one-click pair with the mail: `Headers = ListUnsubscribeHeaders(mail.Unsubscribe)`.
+With Resend, send the one-click pair with the mail: `Headers = EmailMessage.ListUnsubscribeHeaders(mail.Unsubscribe)`.
 
 ```osy
 // the pages the mails link to — the paths are MailingListSetup's, change them there. The parameters are the kit's
@@ -73,13 +73,13 @@ Components: `ListSignupForm(listKey, words, source:)` (a form; the words beside 
 signed-in reader's switches) and
 `DeskMailingLists()` (staff: counts, readers, CSV, erase).
 
-From code: `SignUpToList(email, listKey, source, words)`, `ConfirmSubscription(ListConfirmation link)`,
-`ReaderChoices(ListReaderLink link)`, `ReaderAddress(link)`, `LeaveWithLink(link, listKey)`, `JoinWithLink(link,
-listKey, words)`, `OneClickUnsubscribe(link, listKey)`, `PreferencesLink(reader)` / `OneClickLink(reader, listKey)`
-(the URLs a mail carries), `ListChoicesFor(email)`, `ChooseList(email,
-listKey, on, source, words)`; for staff `ReadersOf(listKey)`, `ListSummaries()`, `ListReaders(listKey)`,
-`ExportReaders(listKey)`, `ReaderRecord(email)`, `EraseReader(email)`, `StopReader(reader, why)`; for the webhook
-`StopAddress(email, complained, detail)`; and to send, derive from `ListCampaign` and call `SendToList(campaign,
+From code: `MailingList.SignUp(email, listKey, source, words)`, `ListSubscriber.ConfirmByLink(ListConfirmation link)`,
+`ListSubscriber.ChoicesByLink(ListReaderLink link)`, `ListSubscriber.AddressByLink(link)`, `ListSubscriber.LeaveByLink(link, listKey)`, `ListSubscriber.JoinByLink(link,
+listKey, words)`, `ListSubscriber.OneClickUnsubscribe(link, listKey)`, `reader.PreferencesLink()` / `reader.OneClickLink(listKey)`
+(the URLs a mail carries), `ListSubscriber.ChoicesFor(email)`, `ListSubscriber.ChooseList(email,
+listKey, on, source, words)`; for staff `ListSubscriber.OnList(listKey)`, `ListSummary.OfEveryList()`, `ReaderRow.OnList(listKey)`,
+`ListSubscriber.ExportCsv(listKey)`, `ListSubscriber.RecordOf(email)`, `ListSubscriber.EraseAddress(email)`, `reader.StopMailing(why)`; for the webhook
+`ListSubscriber.StopAddress(email, complained, detail)`; and to send, derive from `ListCampaign` and call `ListCampaign.SendToList(campaign,
 listKey)`.
 
 ## How it is built
@@ -117,7 +117,7 @@ void the_desk_reads_the_same_however_many_readers_a_list_has() {
   Assert.True(six.Rows.All(r => r.Lists != ""));                              // each still names its list
   Assert.Equal(6, six.Lists.Single(l => l.Key == "letter").Readers);
   Assert.Contains("six4@example.test", six.Csv);
-  runas (Desk) { Assert.Equal(3, ListReaders("letter", 3).Count); }      // the desk reads a page, newest first
+  runas (Desk) { Assert.Equal(3, ReaderRow.OnList("letter", 3).Count); }      // the desk reads a page, newest first
   Assert.Equal(two.Readers, six.Readers);
   Assert.Equal(two.CountsRows, six.CountsRows);
   Assert.Equal(two.Export, six.Export);
@@ -133,21 +133,21 @@ using Osysharp.Csv;
 
 [Test(People)]
 void a_signup_waits_for_its_owner_to_confirm_it_from_the_mailbox() {
-  Assert.Equal("", SignUpToList("  Maja@Example.TEST ", "letter", "footer", Words, "Maja"));   // a visitor, signed out
+  Assert.Equal("", MailingList.SignUp("  Maja@Example.TEST ", "letter", "footer", Words, "Maja"));   // a visitor, signed out
   Assert.Equal(SubscriberState.Pending, StateOf("maja@example.test"));
-  runas (Desk) { Assert.Equal(0, ReadersOf("letter").Count); }                  // nothing goes to it yet
+  runas (Desk) { Assert.Equal(0, ListSubscriber.OnList("letter").Count); }                  // nothing goes to it yet
 
   var mails = MailsTo("maja@example.test");
   Assert.Equal(1, mails.Count);
   Assert.Equal("Confirm your subscription to the monthly letter", mails[0].Subject);
   Assert.Null(mails[0].ListUnsubscribe);                                        // a confirmation is not list mail
 
-  Assert.Equal("", ConfirmSubscription(ListConfirmation.From(LinkToken(mails[0].Text, "/newsletter/confirm/"))));
+  Assert.Equal("", ListSubscriber.ConfirmByLink(ListConfirmation.From(LinkToken(mails[0].Text, "/newsletter/confirm/"))));
   runas (Desk) {
     var confirmed = ListSubscriber.Single(s => s.Email == "maja@example.test");
     Assert.Equal(SubscriberState.Confirmed, confirmed.State);
     Assert.NotNull(confirmed.ConfirmedAt);
-    Assert.Equal(1, ReadersOf("letter").Count);
+    Assert.Equal(1, ListSubscriber.OnList("letter").Count);
     // The consent, word for word, where it was given — and the confirmation that proves the mailbox is theirs.
     var given = ListConsent.Single(c => c.Subscriber == confirmed && c.Kind == ConsentKind.Given);
     Assert.Equal(Words, given.Words);
@@ -169,14 +169,14 @@ using Osysharp.Csv;
 void signing_up_again_answers_the_same_and_does_not_flood_the_mailbox() {
   Confirmed("maja@example.test");
   // Already on the list — a stranger typing her address is told exactly what they would be told for a new one.
-  Assert.Equal("", SignUpToList("maja@example.test", "letter", "footer", Words));
+  Assert.Equal("", MailingList.SignUp("maja@example.test", "letter", "footer", Words));
   Assert.Equal(1, MailsTo("maja@example.test").Count);                          // no second mail to a confirmed reader
 
-  Assert.Equal("", SignUpToList("ines@example.test", "letter", "footer", Words));
-  Assert.Equal("", SignUpToList("ines@example.test", "letter", "footer", Words));
-  Assert.Equal("", SignUpToList("ines@example.test", "offers", "footer", "Yes — offers too."));
+  Assert.Equal("", MailingList.SignUp("ines@example.test", "letter", "footer", Words));
+  Assert.Equal("", MailingList.SignUp("ines@example.test", "letter", "footer", Words));
+  Assert.Equal("", MailingList.SignUp("ines@example.test", "offers", "footer", "Yes — offers too."));
   Assert.Equal(1, MailsTo("ines@example.test").Count);                          // one confirmation an hour, at most
-  Assert.Contains("That does not look like an email address", SignUpToList("not an address", "letter", "footer", Words));
+  Assert.Contains("That does not look like an email address", MailingList.SignUp("not an address", "letter", "footer", Words));
 }
 ```
 

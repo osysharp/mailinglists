@@ -1,0 +1,21 @@
+namespace Osysharp.MailingLists;
+
+// The lists, the people on them, and the consent each of them gave.
+//
+// ⚑ THE APP SAYS WHO, ONCE. Who runs the lists — `policy RunsMailingLists => IsStaff;` — and which address is a
+//   signed-in reader's own — `policy OwnsListAddress(string email) => email == user.Email;` — are the app's two
+//   answers: the kit cannot name the app's roles or its principal. Unanswered, nobody runs the lists and no account
+//   reads an address. A reader with no account reaches their row only through a LINK the platform signed — a grant
+//   (Links.osy) that reads that one row and its memberships — and every change it asks for is made by the row's
+//   workflow, never by a write the visitor could aim at somebody else's row.
+//
+// ⚑ DOUBLE OPT-IN. Signing up makes the address PENDING and mails it a link; only the owner of the mailbox can confirm
+//   it, and nothing is sent to a list's readers until they have. So typing someone else's address costs them one mail
+//   they can ignore, never a subscription.
+//
+// ⚑ CONSENT IS A RECORD, NOT A FLAG. Every time somebody joins, confirms or leaves, a row says when, from where, and the
+//   exact words they agreed to — what a data-protection authority asks for, and what nobody can reconstruct later.
+
+/// Who runs the lists: sees every reader and their consent, makes a list's row, sends a campaign. The app answers it
+/// once with its own roles: `policy RunsMailingLists => IsStaff;`. Unanswered, nobody does.
+virtual policy RunsMailingLists => false;

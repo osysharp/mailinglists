@@ -1,0 +1,12 @@
+namespace Osysharp.MailingLists;
+
+/// One mail a list hands the app to send.
+public class ListMailOut {
+  public string To = "";
+  public RenderedEmail Mail;
+  /// The page that stops it — the `List-Unsubscribe` header's address, and the one-click POST (RFC 8058) goes to the
+  /// same place. "" for a mail a reader cannot stop (the confirmation they asked for).
+  public string Unsubscribe = "";
+  /// The same mail handed over twice has the same key — an outbox that sees it again sends it once.
+  public string Key = "";
+}

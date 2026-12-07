@@ -1,0 +1,13 @@
+namespace Osysharp.MailingLists;
+
+// ⚠ Appended, never inserted: an enum is stored by position.
+public enum SubscriberState {
+  /// Signed up; the address has not been confirmed. Nothing is sent to it but the confirmation.
+  [Label("Waiting to confirm")] Pending,
+  [Label("Confirmed")] Confirmed,
+  /// The mail provider said the address bounced or its owner marked a mail as spam — or staff stopped it. Nothing is
+  /// sent to it until its owner confirms it again.
+  [Label("Stopped")] Suppressed,
+  /// Erased on request: what identified the person is gone.
+  [Label("Erased")] Erased,
+}
